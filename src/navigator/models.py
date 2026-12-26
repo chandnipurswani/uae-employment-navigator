@@ -32,8 +32,9 @@ def call(model: dict, system: str, user: str, temperature: float, max_tokens: in
         if model["provider"] == "anthropic":
             import anthropic
             client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY
+            # Current Claude models don't accept a temperature setting; they're called with their defaults.
             r = client.messages.create(model=model["model"], system=system, max_tokens=max_tokens,
-                                       temperature=temperature, messages=[{"role": "user", "content": user}])
+                                       messages=[{"role": "user", "content": user}])
             text = "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
             return Reply(text, time.time() - t0, r.usage.input_tokens, r.usage.output_tokens)
 
