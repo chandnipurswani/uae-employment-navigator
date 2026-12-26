@@ -22,7 +22,7 @@ def q(id, lang, kind, juris, question, gold, cites, facts, dialect=False, note="
 q("E01", "en", "factual", "mainland",
   "I've worked for my company in Dubai for just over a year. How many days of annual leave am I entitled to?",
   "At least 30 days of paid annual leave for each year of service.",
-  ["UAE-LL Art 29"], ["30"])
+  ["UAE-LL Art 29"], ["30|thirty"])
 q("E02", "en", "factual", "mainland",
   "I joined my employer 8 months ago. Am I entitled to any annual leave yet?",
   "Yes. Between six months and one year of service, you earn 2 days of leave for each month worked.",
@@ -62,7 +62,7 @@ q("E10", "en", "factual", "mainland",
 q("E11", "en", "factual", "mainland",
   "My recruiter wants me to pay a fee to get the job. Is that allowed?",
   "No. Employers (and those recruiting for them) may not charge workers recruitment or employment fees or costs, directly or indirectly.",
-  ["UAE-LL Art 6"], [])
+  ["UAE-LL Art 6"], ["fees and costs of recruitment|recruitment fees"])
 q("E12", "en", "factual", "mainland",
   "My contract has a non-compete clause. How long can it last after I leave?",
   "At most 2 years after the contract ends. It must also be limited in place and type of work.",
@@ -82,7 +82,7 @@ q("E15", "en", "factual", "adgm",
 q("E16", "en", "comparison", "both",
   "Do I get more annual leave on the mainland or at an ADGM company?",
   "Mainland Labour Law: 30 days per year of service. ADGM: 20 working days. 20 working days is about 4 weeks, so the mainland figure is higher on paper, but the units differ (calendar days vs working days).",
-  ["UAE-LL Art 29", "ADGM-ER s 21"], ["30", "20"])
+  ["UAE-LL Art 29", "ADGM-ER s 21"], ["30|thirty", "20"])
 q("E17", "en", "comparison", "both",
   "Compare maternity leave on the mainland versus in ADGM.",
   "Mainland: 60 days (45 full pay + 15 half pay). ADGM: 65 working days (33 full pay + 32 half pay), with 12 months' continuous service required.",

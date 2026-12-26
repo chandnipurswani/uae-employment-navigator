@@ -63,16 +63,34 @@ def fetch() -> None:
 
 
 # ---------------------------------------------------------------- parse
-def pdf_text(path: Path) -> str:
+def pdf_text(path: Path, lang: str = "en") -> str:
+    """Extract text page by page. The MOHRE PDFs are printed as two-page spreads (landscape pages), so each half
+    is read separately (left then right for English; right then left for Arabic, which reads right to left).
+    A form feed (\\f) marks every page boundary: the splitter uses it when two articles start side by side."""
     from pypdf import PdfReader
 
-    pages = [p.extract_text() or "" for p in PdfReader(str(path)).pages]
-    return "\n".join(pages)
+    out = []
+    for page in PdfReader(str(path)).pages:
+        w, h = float(page.mediabox.width), float(page.mediabox.height)
+        if w <= h * 1.2 or lang == "ar":  # Arabic: whole-page extraction already keeps articles apart
+            out.append(page.extract_text() or "")
+            continue
+        halves = {"L": [], "R": []}
+
+        def visit(text, cm, tm, font_dict, font_size, halves=halves, w=w):
+            x = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
+            halves["L" if x < w / 2 else "R"].append(text)
+
+        page.extract_text(visitor_text=visit)
+        order = ("R", "L") if lang == "ar" else ("L", "R")
+        out += ["".join(halves[k]) for k in order]
+    return "\n\f\n".join(out)
 
 
 def normalize(text: str, lang: str) -> str:
     # NFKC folds Arabic presentation forms (common in PDF extraction) back to normal letters
     text = unicodedata.normalize("NFKC", text)
+    text = text.replace("/T_h", "Th")  # pypdf's rendering of the "Th" ligature in the MOHRE English PDF
     if lang == "ar":
         text = text.translate(AR_DIGITS)
         text = text.replace("ـ", "")  # tatweel
@@ -88,7 +106,58 @@ EN_ARTICLE = re.compile(r"^\s*Article\s*\(?\s*(\d{1,3})\s*\)?\s*\*?\s*$", re.M |
 # allow both orders. Table-of-contents lines ("9التعريفات1المادة") don't match because a title sits in between.
 AR_ARTICLE = re.compile(r"^\s*\*?\s*(?:المادة\s*[\(\)]?\s*(\d{1,3})\s*[\(\)]?|[\(\)]?\s*(\d{1,3})\s*[\(\)]?\s*المادة)\s*\*?\s*$", re.M)
 # ADGM: "29. Sick leave" at line start
-ADGM_SECTION = re.compile(r"^\s*(\d{1,3})\.\s+([A-Z][A-Za-z ,’'\-()/&]{2,90})\s*$", re.M)
+# titles can contain digits ("...under section 35") and typographic hyphens ("Rule‐making")
+ADGM_SECTION = re.compile(r"^\s*(\d{1,3})\.\s+([A-Z][A-Za-z0-9 ,’'\-‐–()/&]{2,90})\s*$", re.M)
+
+
+TITLE_MARK = re.compile(r"^\s*[►◄]")
+
+
+PAGE_NUMS = re.compile(r"^\s*\d{1,3}(\s+\d{1,3})?\s*$")
+
+
+def _unstack(text: str, matches: list) -> list[str]:
+    """Bodies for each heading. On a two-page spread, articles can start side by side, and the PDF then lists their
+    headings (and ►titles) together before any text: "Article (10) ►title / Article (11) ►title / text of 10 /
+    [page break] / text of 11". A heading whose body is only its title (or nothing) is "stacked" with the next one.
+    The text after the last stacked heading is split at page breaks and handed out in article-number order."""
+    raw = [text[m.end():(matches[i + 1].start() if i + 1 < len(matches) else len(text))] for i, m in enumerate(matches)]
+    nums = [int(next(g for g in m.groups() if g and g.isdigit())) for m in matches]
+
+    def content(r):
+        return [ln for ln in r.replace("\f", "\n").split("\n") if ln.strip() and not PAGE_NUMS.match(ln)]
+
+    bodies = [r.strip() for r in raw]
+    i = 0
+    while i < len(matches):
+        j = i
+        while j < len(matches) - 1 and len(content(raw[j])) <= 1 and all(TITLE_MARK.match(ln) for ln in content(raw[j])):
+            j += 1
+        if j > i:
+            group = list(range(i, j + 1))
+            titles = {g: next((ln for ln in content(raw[g]) if TITLE_MARK.match(ln)), "") for g in group}
+            last_lines = raw[j].split("\n")
+            if not titles[j]:                    # last heading's title may sit at the top of its text
+                for n, ln in enumerate(last_lines):
+                    if ln.strip():
+                        if TITLE_MARK.match(ln):
+                            titles[j] = ln
+                            last_lines = last_lines[n + 1:]
+                        break
+            else:
+                last_lines = [ln for ln in last_lines if ln != titles[j]]
+            segs = [sg.strip() for sg in "\n".join(last_lines).split("\f")]
+            segs = [sg for sg in segs if len(content(sg))]
+            order = sorted(group, key=lambda g: nums[g])
+            if all(titles[g] for g in group) and len(nonempty := segs) >= 1:
+                for n, g in enumerate(order):
+                    if n < len(order) - 1:
+                        seg = nonempty[n] if n < len(nonempty) else ""
+                    else:
+                        seg = "\n".join(nonempty[n:])
+                    bodies[g] = titles[g].strip() + "\n" + seg
+        i = j + 1
+    return [b.replace("\f", "\n") for b in bodies]
 
 
 def split_articles(text: str, pattern: re.Pattern, src: dict) -> list[dict]:
@@ -100,10 +169,10 @@ def split_articles(text: str, pattern: re.Pattern, src: dict) -> list[dict]:
     Duplicate headings keep the longer text (a contents line vs the real article)."""
     runs, last_num = [[]], 0
     matches = list(pattern.finditer(text))
+    bodies = _unstack(text, matches)
     for i, m in enumerate(matches):
         num = int(next(g for g in m.groups() if g and g.isdigit()))
-        end_ = matches[i + 1].start() if i + 1 < len(matches) else len(text)
-        body = text[m.end():end_].strip()
+        body = bodies[i]
         if len(body) < 15:  # contents line, not a real article: must not start a new run
             continue
         if num + 20 < last_num:
@@ -136,11 +205,11 @@ def build() -> list[dict]:
     PROCESSED.mkdir(parents=True, exist_ok=True)
     out = []
     for src in load_sources():
-        pdf = RAW / f"{src['id']}.pdf"
+        pdf = RAW / src.get("file", f"{src['id']}.pdf")
         if not pdf.exists():
             print(f"!! missing {pdf.name}; run `python -m navigator.corpus fetch` first")
             continue
-        text = normalize(pdf_text(pdf), src["lang"])
+        text = normalize(pdf_text(pdf, src["lang"]), src["lang"])
         if src["unit"] == "Section":
             pattern = ADGM_SECTION
         else:
