@@ -75,7 +75,11 @@ _Pending model runs._ This section will show:
 4. **Legal synonym glossary for queries** (gratuity ↔ end of service; notice ↔ termination notice).
 5. **Split very long sections** (e.g. ADGM's "Interpretation") so they don't crowd out specific ones.
 
-Also for v2: a larger-model tier (Jais 2 70B, Falcon-H1 34B), and the 2024 amendments to the English text.
+**Also next:**
+- A larger-model tier (Jais 2 70B, Falcon-H1 34B, or Falcon-H1-Arabic if TII publishes its weights) and the new **Jais 3** family (released Oct 2026)
+- The 2024 amendments in the English text
+- DIFC Employment Law as a third regime
+- Multi-turn: ask the user which regime applies before answering
 
 ## Run it yourself
 
@@ -92,11 +96,6 @@ python -m navigator.report
 streamlit run app/streamlit_app.py
 ```
 
-## Roadmap
-
-- v2: add the large tier (Jais 2 70B, Falcon-H1 34B, or Falcon-H1-Arabic if TII publishes its weights) and the new **Jais 3** family (released Oct 2026)
-- Add DIFC Employment Law as a third regime
-- Multi-turn: ask the user which regime applies before answering
 
 ---
 
