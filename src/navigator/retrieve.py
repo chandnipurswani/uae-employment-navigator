@@ -48,7 +48,9 @@ class Retriever:
     def rank(self, query: str, idx: list[int]) -> list[int]:
         """Return chunk indices from `idx`, best first (RRF of BM25 and embedding ranks)."""
         bm = self.bm25.get_scores(tokenize(query))
-        orders = [sorted(idx, key=lambda i: -bm[i])]
+        # Only passages that share words with the query get a keyword rank. Without this, an Arabic question
+        # searching English ADGM text (no shared words) would hand the first sections in the file a free boost.
+        orders = [sorted((i for i in idx if bm[i] > 0), key=lambda i: -bm[i])]
         if self.emb is not None:
             qv = self.encoder.encode([query], normalize_embeddings=True)[0]
             sims = self.emb @ qv
