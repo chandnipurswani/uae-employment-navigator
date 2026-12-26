@@ -46,7 +46,9 @@ def call(model: dict, system: str, user: str, temperature: float, max_tokens: in
             import anthropic
             client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY
             # Current Claude models don't accept a temperature setting; they're called with their defaults.
-            r = client.messages.create(model=model["model"], system=system, max_tokens=max_tokens,
+            # Their token limit also covers internal reasoning before the visible answer, so they get headroom
+            # (the visible answer is still kept short by the prompt) (D25).
+            r = client.messages.create(model=model["model"], system=system, max_tokens=max(4 * max_tokens, 4000),
                                        messages=[{"role": "user", "content": user}])
             text = "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
             return Reply(text, time.time() - t0, r.usage.input_tokens, r.usage.output_tokens)

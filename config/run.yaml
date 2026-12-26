@@ -9,7 +9,7 @@ retrieval:
 
 generation:
   temperature: 0.0              # deterministic-as-possible for a fair comparison
-  max_tokens: 500
+  max_tokens: 1000              # was 500: Arabic answers were cut off (Arabic uses more tokens per word) (D25)
 
 # D10: weights for the single recommendation. Also reported unweighted per use case.
 weights:
