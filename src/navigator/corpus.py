@@ -82,35 +82,47 @@ def normalize(text: str, lang: str) -> str:
 
 
 # Headings: "Article (29)" / "Article 29" ; Arabic "المادة (29)" (PDFs often flip brackets: ")29(")
-EN_ARTICLE = re.compile(r"^\s*Article\s*\(?\s*(\d{1,3})\s*\)?\s*$", re.M | re.I)
-AR_ARTICLE = re.compile(r"^\s*المادة\s*[\(\)]?\s*(\d{1,3})\s*[\(\)]?\s*$", re.M)
+# Amended articles carry a trailing "*" in the MOHRE consolidated text: "Article (54) *"
+EN_ARTICLE = re.compile(r"^\s*Article\s*\(?\s*(\d{1,3})\s*\)?\s*\*?\s*$", re.M | re.I)
+# pypdf extracts the Arabic heading "المادة (5)" right-to-left as "5المادة" / ")5المادة" / ") 8المادة";
+# allow both orders. Table-of-contents lines ("9التعريفات1المادة") don't match because a title sits in between.
+AR_ARTICLE = re.compile(r"^\s*\*?\s*(?:المادة\s*[\(\)]?\s*(\d{1,3})\s*[\(\)]?|[\(\)]?\s*(\d{1,3})\s*[\(\)]?\s*المادة)\s*\*?\s*$", re.M)
 # ADGM: "29. Sick leave" at line start
 ADGM_SECTION = re.compile(r"^\s*(\d{1,3})\.\s+([A-Z][A-Za-z ,’'\-()/&]{2,90})\s*$", re.M)
 
 
 def split_articles(text: str, pattern: re.Pattern, src: dict) -> list[dict]:
-    """Split on headings. Numbering that restarts (e.g. 74 -> 1) marks a new part
-    (the MOHRE consolidated PDF appends the Executive Regulation after the law)."""
+    """Split on headings, then label parts.
+
+    Numbering that restarts (e.g. 74 -> 1) starts a new run. The MOHRE consolidated PDFs put front matter (contents,
+    amendment notes) first, then the law, then the Executive Regulation. So: the run with the most articles is the
+    law; runs before it are front matter (dropped); runs after it are the Executive Regulation (merged).
+    Duplicate headings keep the longer text (a contents line vs the real article)."""
+    runs, last_num = [[]], 0
     matches = list(pattern.finditer(text))
-    chunks, part, last_num, seen = [], "law", 0, set()
     for i, m in enumerate(matches):
-        num = int(m.group(1))
-        if num + 20 < last_num:  # numbering restarted
-            part = "exec_reg" if part == "law" else f"{part}+"
+        num = int(next(g for g in m.groups() if g and g.isdigit()))
+        end_ = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+        body = text[m.end():end_].strip()
+        if len(body) < 15:  # contents line, not a real article: must not start a new run
+            continue
+        if num + 20 < last_num:
+            runs.append([])
         last_num = num
-        end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
-        body = text[m.end():end].strip()
-        title = m.group(2).strip() if m.lastindex and m.lastindex >= 2 else body.split("\n", 1)[0][:90]
-        if len(body) < 15:  # table-of-contents line, not a real article
-            continue
-        key = (part, num)
-        if key in seen:  # duplicate heading (e.g. ToC then body): keep the longer one
-            prev = next(c for c in chunks if (c["part"], c["number"]) == key)
-            if len(body) > len(prev["text"]):
-                prev["text"] = body
-            continue
-        seen.add(key)
-        chunks.append({"part": part, "number": num, "title": title, "text": body})
+        title = m.group(2).strip() if pattern is ADGM_SECTION else body.split("\n", 1)[0][:90]
+        runs[-1].append({"number": num, "title": title, "text": body})
+    if pattern is ADGM_SECTION:
+        parts = [("law", [c for r in runs for c in r])]
+    else:
+        law_i = max(range(len(runs)), key=lambda i: len({c["number"] for c in runs[i]}))
+        parts = [("law", runs[law_i]), ("exec_reg", [c for r in runs[law_i + 1:] for c in r])]
+    chunks = []
+    for part, items in parts:
+        best: dict[int, dict] = {}
+        for c in items:
+            if c["number"] not in best or len(c["text"]) > len(best[c["number"]]["text"]):
+                best[c["number"]] = c
+        chunks += [{"part": part, **best[n]} for n in sorted(best)]
     return chunks
 
 
