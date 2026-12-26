@@ -26,6 +26,19 @@ def load_models() -> dict[str, dict]:
     return {m["id"]: m for m in cfg["models"]}
 
 
+_HF_CACHE: dict = {}
+
+
+def _hf_model(name: str):
+    if name not in _HF_CACHE:
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+        tok = AutoTokenizer.from_pretrained(name)
+        lm = AutoModelForCausalLM.from_pretrained(name, torch_dtype=torch.bfloat16, device_map="auto")
+        _HF_CACHE[name] = (tok, lm)
+    return _HF_CACHE[name]
+
+
 def call(model: dict, system: str, user: str, temperature: float, max_tokens: int) -> Reply:
     t0 = time.time()
     try:
@@ -48,6 +61,20 @@ def call(model: dict, system: str, user: str, temperature: float, max_tokens: in
             text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()  # drop reasoning traces if any
             u = r.usage
             return Reply(text, time.time() - t0, getattr(u, "prompt_tokens", None), getattr(u, "completion_tokens", None))
+
+        if model["provider"] == "transformers":
+            # Fallback when vLLM doesn't support an architecture yet (e.g. a new Jais release): same weights, bf16,
+            # greedy decoding, the model's own chat template. Slower, identical inputs.
+            tok, lm = _hf_model(model["model"])
+            msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+            prompt = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+            enc = tok(prompt, return_tensors="pt").to(lm.device)
+            enc.pop("token_type_ids", None)
+            out = lm.generate(**enc, max_new_tokens=max_tokens, do_sample=False)
+            new = out[0][enc["input_ids"].shape[1]:]
+            text = tok.decode(new, skip_special_tokens=True)
+            text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+            return Reply(text, time.time() - t0, int(enc["input_ids"].shape[1]), int(len(new)))
 
         if model["provider"] == "mock":
             # Echo the first passage's label: lets tests exercise citation + scoring code paths

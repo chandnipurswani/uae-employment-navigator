@@ -28,8 +28,10 @@ def load_retrieval() -> dict[str, list[dict]]:
     return {r["qid"]: r["passages"] for r in map(json.loads, path.read_text(encoding="utf-8").splitlines())}
 
 
-def run(model_id: str) -> Path:
-    model = load_models()[model_id]
+def run(model_id: str, backend: str | None = None) -> Path:
+    model = dict(load_models()[model_id])
+    if backend:                       # e.g. "transformers" when vLLM can't load the architecture
+        model["provider"] = backend
     gen = load_run_cfg()["generation"]
     ctx = load_retrieval()
     out = RESULTS / "answers" / f"{model_id}.jsonl"
@@ -58,8 +60,10 @@ def run(model_id: str) -> Path:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", nargs="+", required=True)
-    for m in ap.parse_args().models:
-        run(m)
+    ap.add_argument("--backend", default=None, help="override provider, e.g. transformers")
+    a = ap.parse_args()
+    for m in a.models:
+        run(m, a.backend)
 
 
 if __name__ == "__main__":
