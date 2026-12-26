@@ -1,8 +1,8 @@
 # Experiment settings. Every model gets identical retrieval + prompt (D8).
 
 retrieval:
-  k: 6                          # passages per question
-  strategy: balanced            # D15: always 3 mainland + 3 ADGM passages; "open" = ranking decides
+  k: 8                          # passages per question (was 6: ADGM sections ranked just outside the top 3; D22)
+  strategy: balanced            # D15: always 4 mainland + 4 ADGM passages; "open" = ranking decides
   mainland_text_lang: match_question   # Arabic questions get the (authoritative) Arabic Labour Law text
   embeddings: true              # bge-m3 multilingual embeddings (needed for Arabic -> English ADGM)
   embedding_model: BAAI/bge-m3
