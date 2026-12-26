@@ -65,6 +65,18 @@ _Pending model runs._ This section will show:
 - **Retrieval is reported separately**, so a search miss isn't blamed on a model.
 - **Known limits:** small model sizes only (8B / 7B) in v1; 40 questions is directional, not statistically conclusive; legal texts change. Each source PDF's download date is recorded.
 
+## Roadmap: v2
+
+**Search is the first bottleneck.** In v1, search puts the passage a correct answer needs in front of the model for 72% of gold citations (31 of 43). Most misses are ADGM sections, often for Arabic questions searching English text. Every model is capped by the same search, so fixing it lifts all of them. Planned, in order of expected impact:
+
+1. **Translate the question before searching ADGM.** Arabic question → English query, then search the English ADGM text. Targets the main failure (cross-language matching).
+2. **Reranking.** Retrieve the top 20, then reorder with a multilingual reranker that scores how well each passage answers the question.
+3. **Enriched passages.** Add a short bilingual synonym header to each article or section (e.g. "Vacation Leave, also: annual leave / إجازة سنوية").
+4. **Legal synonym glossary for queries** (gratuity ↔ end of service; notice ↔ termination notice).
+5. **Split very long sections** (e.g. ADGM's "Interpretation") so they don't crowd out specific ones.
+
+Also for v2: a larger-model tier (Jais 2 70B, Falcon-H1 34B), and the 2024 amendments to the English text.
+
 ## Run it yourself
 
 See **[docs/RUNBOOK.md](docs/RUNBOOK.md)** for step-by-step instructions (no prior setup assumed).

@@ -25,6 +25,11 @@ Each product decision, the options that were considered, and the reasoning. Deci
 | D18 | Running the open models | Colab Pro full precision · free Colab 4-bit · free first, upgrade if needed | **Colab Pro, full precision (bf16)** | Models are judged as released, so compression can't be blamed for weak results | Owner call |
 | D19 | Falcon entry when Falcon-H1-Arabic turned out not to be downloadable | Falcon-H1 7B Instruct · request access from TII and wait · ALLaM 7B (Saudi) · drop Falcon | **Falcon-H1 7B Instruct** (TII, multilingual incl. Arabic) | Keeps the UAE/TII angle with a model anyone can download. It also makes a sharper comparison: an Arabic-first sovereign model (Jais) vs a general multilingual sovereign model (Falcon) vs a frontier API. **Finding:** TII's Arabic models were announced but only offered through a chat app, so for builders "announced" ≠ "available". | Owner call |
 
+| D20 | English Labour Law source | MOHRE consolidated booklet · legislation-portal PDF | **Legislation portal (uaelegislation.gov.ae), single-column** | The MOHRE booklet is printed as two-page spreads, so its text extracts out of order and several articles (gratuity, leave) landed under the wrong numbers. The portal PDF splits cleanly into all 74 articles. It is the original 2021 text; the 2024 amendments touch disputes and penalties (Arts 54, 60), which no test question relies on. | Build call |
+| D21 | Sampling settings | Same temperature for all · each model's defaults | **Open models at temperature 0; Claude at its default** | Current Claude models don't accept a temperature setting. Noted as a small difference in repeatability. | Build call |
+| D22 | Passages per question | 6 (3 mainland + 3 ADGM) · 8 (4 + 4) | **8** | Recall rose only from 70% to 72%: the missing ADGM sections weren't just outside the cut, search ranks them low. Kept 8; search quality goes on the v2 roadmap. | Owner call |
+| D23 | Fix search before the model runs? | Fix now · freeze v1 and fix in v2 | **Freeze v1; search fixes are the v2 roadmap** | Every search change means re-running every model. A clear baseline plus a diagnosed bottleneck is more useful than a late tweak. | Owner call |
+
 ## Open questions (to decide)
 
 - Q2: Do we add a large-model tier (Jais 2 70B / Falcon-H1 34B; Falcon-H1-Arabic if weights are published) in v2?
