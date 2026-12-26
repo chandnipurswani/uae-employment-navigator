@@ -29,6 +29,7 @@ Each product decision, the options that were considered, and the reasoning. Deci
 | D21 | Sampling settings | Same temperature for all · each model's defaults | **Open models at temperature 0; Claude at its default** | Current Claude models don't accept a temperature setting. Noted as a small difference in repeatability. | Build call |
 | D22 | Passages per question | 6 (3 mainland + 3 ADGM) · 8 (4 + 4) | **8** | Recall rose only from 70% to 72%: the missing ADGM sections weren't just outside the cut, search ranks them low. Kept 8; search quality goes on the v2 roadmap. | Owner call |
 | D23 | Fix search before the model runs? | Fix now · freeze v1 and fix in v2 | **Freeze v1; search fixes are the v2 roadmap** | Every search change means re-running every model. A clear baseline plus a diagnosed bottleneck is more useful than a late tweak. | Owner call |
+| D24 | Judge model | gpt-5 (planned) · GPT-6.2 Sol · GPT-6.3 Astra | **GPT-6.2 Sol** | gpt-5 was shut down by OpenAI on 11 Dec 2026. GPT-6.2 Sol is OpenAI's recommended production family; still a different model family from the Claude baseline (D9). | Build call |
 
 ## Open questions (to decide)
 

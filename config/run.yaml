@@ -23,5 +23,5 @@ guardrail:
 
 judge:
   provider: openai              # D9: a different model family judges Claude's answers
-  model: gpt-5                  # change to the current OpenAI flagship if needed
+  model: gpt-6.2-sol            # gpt-5 was shut down on 11 Dec 2026; GPT-6.2 is OpenAI's recommended production family (D24)
   blind: true                   # model names are never shown to the judge
